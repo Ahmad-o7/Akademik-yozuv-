@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<title> Akademik topshiriq</title>
+
+<style>
+body{
+    font-family:Arial;
+    background:linear-gradient(135deg,#1d2671,#c33764);
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+.timer{font-size:1.4rem;color:#ffeb3b}
+
+.cubes{
+    display:flex;
+    justify-content:center;
+    gap:15px;
+    margin:20px 0;
+}
+.cube{
+    width:70px;height:70px;
+    background:#ffb3b3;
+    border-radius:15px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:2rem;
+    opacity:.4;
+}
+.cube.active{
+    background:#00eaff;
+    opacity:1;
+    transform:scale(1.2);
+}
+
+.task{
+    background:rgba(255,255,255,.15);
+    padding:20px;
+    border-radius:15px;
+    display:none;
+}
+.task.active{display:block}
+
+.word{
+    font-size:4rem;
+    height:90px;
+    margin:10px 0;
+}
+
+.options{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+    gap:10px;
+}
+.option{
+    background:rgba(255,255,255,.2);
+    padding:10px;
+    border-radius:10px;
+    cursor:pointer;
+}
+.correct{background:#4caf50}
+.wrong{background:#f44336}
+
+.scoreboard{
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    margin-top:15px;
+    flex-wrap:wrap;
+}
+.score{
+    background:rgba(0,0,0,.3);
+    padding:8px 12px;
+    border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Random group</h1>
+<div class="timer">⏱ <span id="time">30</span> s</div>
+
+<div class="cubes">
+    <div class="cube">1</div>
+    <div class="cube">2</div>
+    <div class="cube">3</div>
+    <div class="cube">4</div>
+    <div class="cube">5</div>
+</div>
+
+<div class="task" id="task">
+    <h2>Guruh: <span id="group"></span></h2>
+    <div class="word" id="word"></div>
+    <div class="options" id="options"></div>
+    <div id="info"></div>
+</div>
+
+<div class="scoreboard" id="scores"></div>
+
+<script>
+const cubes=document.querySelectorAll(".cube");
+const allWords=["XAT","REJA","AKT","ARIZA","BUYRUQ","HISOBOT","TAVSIFNOMA","TAVSIYANOMA","BILDIRGI", "BILDIRISHNOMA","FARMON", "FARMOISH", "VASIYATNOMA","MAʼLUMOTNOMA","TALABNOMA","BAYONNOMA","TALABNOMA"];
+let words=[...allWords];
+
+let scores={1:0,2:0,3:0,4:0,5:0};
+let correct="",currentGroup=0;
+let timer,letterTimer,timeLeft=30;
+
+// ===== SCORE =====
+function drawScores(){
+    scoresBox=document.getElementById("scores");
+    scoresBox.innerHTML="";
+    for(let g in scores){
+        scoresBox.innerHTML+=`<div class="score">Guruh ${g}: ${scores[g]}</div>`;
+    }
+}
+drawScores();
+
+// ===== BARABAN =====
+function spin(){
+    let i=0;
+    let spinInt=setInterval(()=>{
+        cubes.forEach(c=>c.classList.remove("active"));
+        cubes[i].classList.add("active");
+        i=(i+1)%5;
+    },100);
+
+    setTimeout(()=>{
+        clearInterval(spinInt);
+        let f=Math.floor(Math.random()*5);
+        cubes.forEach(c=>c.classList.remove("active"));
+        cubes[f].classList.add("active");
+        startTask(f+1);
+    },2000);
+}
+
+// ===== TIMER =====
+function startTimer(){
+    clearInterval(timer);
+    timeLeft=30;
+    document.getElementById("time").textContent=timeLeft;
+    timer=setInterval(()=>{
+        timeLeft--;
+        document.getElementById("time").textContent=timeLeft;
+        if(timeLeft<=0){
+            stopLetters();
+            clearInterval(timer);
+            nextRound();
+        }
+    },1000);
+}
+
+// ===== HARFLAR DOIMIY AYLANADI =====
+function showLettersLoop(word){
+    clearInterval(letterTimer);
+    const box=document.getElementById("word");
+    let i=0;
+    let pause=false;
+
+    letterTimer=setInterval(()=>{
+        if(pause){
+            box.textContent="";
+            pause=false;
+            return;
+        }
+
+        box.textContent=word[i]; // 🔥 bitta harf
+        i++;
+
+        if(i===word.length){
+            i=0;
+            pause=true; // ⏸ qisqa pauza
+        }
+    },220);
+}
+
+function stopLetters(){
+    clearInterval(letterTimer);
+}
+
+// ===== TASK =====
+function startTask(group){
+    if(words.length===0){ endGame(); return; }
+
+    currentGroup=group;
+    document.getElementById("task").classList.add("active");
+    document.getElementById("group").textContent=group;
+    document.getElementById("options").innerHTML="";
+    document.getElementById("info").textContent="";
+
+    correct=words.splice(Math.floor(Math.random()*words.length),1)[0];
+    showLettersLoop(correct);
+    showOptions();
+    startTimer();
+}
+
+// ===== OPTIONS =====
+function showOptions(){
+    let opts=[correct];
+    let others=allWords.filter(w=>w!==correct);
+    others.sort(()=>Math.random()-.5);
+    opts.push(...others.slice(0,3));
+    opts.sort(()=>Math.random()-.5);
+
+    let box=document.getElementById("options");
+    box.innerHTML="";
+    opts.forEach(v=>{
+        let d=document.createElement("div");
+        d.className="option";
+        d.textContent=v;
+        d.onclick=()=>answer(v,d);
+        box.appendChild(d);
+    });
+}
+
+// ===== ANSWER =====
+function answer(val,el){
+    stopLetters();
+    clearInterval(timer);
+
+    document.querySelectorAll(".option").forEach(o=>{
+        o.onclick=null;
+        if(o.textContent===correct) o.classList.add("correct");
+    });
+
+    if(val===correct){
+        scores[currentGroup]++;
+        document.getElementById("info").textContent="✅ To‘g‘ri";
+    }else{
+        el.classList.add("wrong");
+        document.getElementById("info").textContent="❌ Noto‘g‘ri";
+    }
+    drawScores();
+    setTimeout(nextRound,1200);
+}
+
+// ===== NEXT =====
+function nextRound(){
+    document.getElementById("task").classList.remove("active");
+    spin();
+}
+
+// ===== END =====
+function endGame(){
+    let max=Math.max(...Object.values(scores));
+    let win=Object.keys(scores).filter(g=>scores[g]===max);
+    document.body.innerHTML=`<h1>🏆 G‘olib: Guruh ${win.join(", ")}</h1><h2>Ball: ${max}</h2>`;
+}
+
+// START
+spin();
+</script>
+
+</body>
+</html>
